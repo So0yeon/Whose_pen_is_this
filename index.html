@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>줄다리기 퀴즈</title>
+<style>
+:root {
+  --blue:#1a6fff; --blue-dark:#0d4fd1; --blue-light:#7aadff;
+  --blue-bg:#030d24; --blue-panel:#071840;
+  --red:#ff2d2d; --red-dark:#bb0000; --red-light:#ff8080;
+  --red-bg:#1f0303; --red-panel:#300808;
+  --gold:#ffd700; --center-bg:#0a0a18;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Segoe UI','Apple SD Gothic Neo','Noto Sans KR',sans-serif;user-select:none;background:#000;}
+
+.screen{position:absolute;inset:0;display:flex;}
+.screen.hidden{display:none;}
+
+/* ── START ── */
+#startScreen{flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  background:radial-gradient(ellipse at 50% 40%,#141438 0%,#04040f 80%);}
+.title-main{font-size:clamp(2rem,6vw,4.2rem);font-weight:900;letter-spacing:-1px;line-height:1;text-align:center;}
+.title-main .bl{color:var(--blue-light);} .title-main .vs{color:var(--gold);font-size:.65em;} .title-main .rd{color:var(--red-light);}
+.title-sub{font-size:clamp(.8rem,2vw,1rem);color:#9999cc;margin-top:6px;text-align:center;}
+.rope-preview{width:min(460px,80vw);height:40px;border-radius:20px;position:relative;overflow:hidden;background:#111;}
+.rp-l{position:absolute;left:0;top:0;bottom:0;width:50%;background:linear-gradient(90deg,var(--blue-dark),var(--blue));}
+.rp-r{position:absolute;right:0;top:0;bottom:0;width:50%;background:linear-gradient(90deg,var(--red),var(--red-dark));}
+.rp-pin{position:absolute;left:50%;top:0;bottom:0;width:6px;transform:translateX(-50%);background:#fff;border-radius:3px;box-shadow:0 0 14px #fff;z-index:2;}
+.type-legend{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:min(500px,90vw);}
+.tleg{font-size:clamp(.7rem,1.6vw,.88rem);padding:5px 12px;border-radius:20px;font-weight:700;}
+.tleg.a{background:rgba(26,111,255,.2);color:var(--blue-light);border:1px solid rgba(26,111,255,.4);}
+.tleg.b{background:rgba(255,45,45,.2);color:var(--red-light);border:1px solid rgba(255,45,45,.4);}
+.tleg.c{background:rgba(255,215,0,.12);color:var(--gold);border:1px solid rgba(255,215,0,.35);}
+.tleg.d{background:rgba(0,230,118,.12);color:#00e676;border:1px solid rgba(0,230,118,.35);}
+.layout-diag{display:flex;align-items:center;gap:10px;}
+.lbox{border-radius:10px;padding:8px 16px;font-weight:700;font-size:clamp(.85rem,2vw,1rem);text-align:center;line-height:1.5;}
+.lbox.b{background:rgba(26,111,255,.25);color:var(--blue-light);border:1.5px solid var(--blue);}
+.lbox.r{background:rgba(255,45,45,.25);color:var(--red-light);border:1.5px solid var(--red);}
+.lbox.c{background:rgba(255,215,0,.1);color:var(--gold);border:1.5px solid var(--gold);font-size:.85em;}
+.rules-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:16px;
+  padding:12px 22px;max-width:min(440px,88vw);font-size:clamp(.76rem,1.7vw,.95rem);line-height:1.85;color:#bbbbd0;text-align:center;}
+.rules-card b{color:var(--gold);}
+.start-btn{padding:16px 60px;font-size:clamp(1.1rem,3vw,1.6rem);font-weight:900;color:#fff;
+  background:linear-gradient(135deg,var(--blue),var(--blue-dark));border:none;border-radius:16px;cursor:pointer;
+  box-shadow:0 8px 30px rgba(26,111,255,.5);transition:transform .1s;}
+.start-btn:active{transform:scale(.96);}
+
+/* ── GAME ── */
+#gameScreen{flex-direction:column;}
+.top-bar{flex-shrink:0;width:100%;background:#06060f;border-bottom:2px solid #1a1a33;
+  display:flex;align-items:stretch;height:clamp(68px,12vh,105px);}
+.hud-team{width:76px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 4px;}
+.hud-team.left{background:rgba(26,111,255,.12);border-right:1px solid rgba(26,111,255,.3);}
+.hud-team.right{background:rgba(255,45,45,.12);border-left:1px solid rgba(255,45,45,.3);}
+.hud-label{font-size:.6rem;font-weight:800;letter-spacing:1px;text-transform:uppercase;}
+.hud-label.b{color:var(--blue-light);} .hud-label.r{color:var(--red-light);}
+.hud-score{font-size:1.8rem;font-weight:900;line-height:1;}
+.hud-ok{font-size:.6rem;color:#666688;}
+.hud-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5px 10px;gap:3px;}
+#timerDisplay{font-size:clamp(1.7rem,5vw,2.8rem);font-weight:900;font-variant-numeric:tabular-nums;line-height:1;color:#fff;transition:color .3s;}
+#timerDisplay.urgent{color:var(--red-light);animation:tpulse .45s infinite alternate;}
+@keyframes tpulse{from{transform:scale(1);}to{transform:scale(1.1);}}
+.rope-track{width:100%;height:16px;background:#111122;border-radius:8px;position:relative;border:1.5px solid #2a2a44;overflow:hidden;}
+.rope-fl{position:absolute;right:0;top:0;bottom:0;background:linear-gradient(90deg,var(--red-dark),var(--red));border-radius:0 8px 8px 0;}
+.rope-fr{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--blue),var(--blue-dark));border-radius:8px 0 0 8px;}
+.rope-marker{position:absolute;top:0;bottom:0;width:5px;background:#fff;border-radius:3px;transform:translateX(-50%);box-shadow:0 0 10px #fff;z-index:5;}
+.rope-ticks{display:flex;justify-content:space-between;width:100%;padding:0 2px;}
+.rtick{font-size:.48rem;color:#33334d;font-weight:700;width:14px;text-align:center;}
+.rtick.c0{color:#5555aa;}
+.game-body{flex:1;display:flex;min-height:0;overflow:hidden;}
+
+/* ── PANELS ── */
+.team-panel{width:36%;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden;}
+.team-panel.left{background:var(--blue-bg);border-right:2px solid #0d2a6e;}
+.team-panel.right{background:var(--red-bg);border-left:2px solid #6e0d0d;}
+.panel-header{flex-shrink:0;padding:7px 8px 6px;display:flex;align-items:center;justify-content:center;gap:5px;
+  font-size:clamp(.72rem,1.7vw,.9rem);font-weight:800;letter-spacing:1px;border-bottom:1px solid rgba(255,255,255,.06);}
+.team-panel.left .panel-header{background:rgba(26,111,255,.18);color:var(--blue-light);}
+.team-panel.right .panel-header{background:rgba(255,45,45,.18);color:var(--red-light);}
+.key-hint{font-size:.58rem;opacity:.6;font-weight:600;background:rgba(255,255,255,.08);border-radius:4px;padding:1px 5px;}
+.choices-area{flex:1;display:flex;flex-direction:column;justify-content:center;padding:7px 7px 3px;gap:5px;min-height:0;overflow:hidden;}
+.choice-btn{flex:1;max-height:90px;min-height:34px;border:none;border-radius:11px;
+  font-size:clamp(.7rem,1.85vw,.98rem);font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;text-align:center;padding:5px 8px;line-height:1.3;word-break:keep-all;
+  transition:transform .07s,filter .07s;position:relative;overflow:hidden;}
+.choice-btn:active{transform:scale(.96);filter:brightness(.85);}
+.choice-btn:disabled{opacity:.4;cursor:default;}
+.team-panel.left .choice-btn{background:var(--blue-panel);color:#cce0ff;border:1.5px solid rgba(26,111,255,.4);}
+.team-panel.left .choice-btn:not(:disabled):hover{background:rgba(26,111,255,.35);border-color:var(--blue-light);}
+.team-panel.right .choice-btn{background:var(--red-panel);color:#ffd0d0;border:1.5px solid rgba(255,45,45,.4);}
+.team-panel.right .choice-btn:not(:disabled):hover{background:rgba(255,45,45,.3);border-color:var(--red-light);}
+.choice-btn.flash-correct{animation:flashG .32s ease;}
+.choice-btn.flash-wrong{animation:flashR .32s ease;}
+@keyframes flashG{0%{background:#00e676;color:#000;transform:scale(1.04);}100%{}}
+@keyframes flashR{0%{background:#ff2d2d;color:#fff;transform:scale(.97);}100%{}}
+.panel-feedback{flex-shrink:0;height:26px;display:flex;align-items:center;justify-content:center;
+  font-size:clamp(.65rem,1.5vw,.85rem);font-weight:700;border-top:1px solid rgba(255,255,255,.05);}
+.team-panel.left .panel-feedback{background:rgba(26,111,255,.08);}
+.team-panel.right .panel-feedback{background:rgba(255,45,45,.08);}
+.panel-feedback.ok{color:#00e676;} .panel-feedback.bad{color:#ff6b6b;}
+
+/* ── CENTER ── */
+.center-panel{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:var(--center-bg);padding:8px;gap:6px;overflow:hidden;}
+.q-badge{flex-shrink:0;font-size:.58rem;font-weight:800;letter-spacing:2px;text-transform:uppercase;
+  color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.3);border-radius:20px;padding:3px 12px;}
+.q-text{flex-shrink:0;font-size:clamp(.88rem,2.8vw,1.45rem);font-weight:800;text-align:center;color:#eeeeff;line-height:1.4;word-break:keep-all;}
+
+/* 단어 카드 */
+.word-chips{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;flex-shrink:0;}
+.wchip{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.2);border-radius:7px;
+  padding:4px 10px;font-size:clamp(.7rem,1.9vw,.9rem);font-weight:700;color:var(--gold);}
+
+.sfx-center{flex-shrink:0;font-size:clamp(1rem,3.5vw,1.7rem);font-weight:900;min-height:28px;
+  display:flex;align-items:center;justify-content:center;transition:opacity .15s;}
+
+/* ── FLASH ── */
+#flashOverlay{position:fixed;inset:0;pointer-events:none;z-index:200;opacity:0;transition:opacity .08s;}
+#flashOverlay.fok{background:rgba(0,230,118,.14);opacity:1;}
+#flashOverlay.fbad{background:rgba(255,45,45,.18);opacity:1;}
+
+/* ── END ── */
+#endScreen{flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  background:radial-gradient(ellipse at 50% 40%,#141438,#04040f);text-align:center;}
+.end-emoji{font-size:clamp(2.8rem,10vw,5.5rem);}
+.end-title{font-size:clamp(1.8rem,6vw,3.8rem);font-weight:900;line-height:1.1;}
+.end-title.b{color:var(--blue-light);} .end-title.r{color:var(--red-light);} .end-title.d{color:var(--gold);}
+.end-rope{width:min(460px,82vw);height:34px;border-radius:17px;overflow:hidden;position:relative;background:#111;}
+.erl{position:absolute;right:0;top:0;bottom:0;background:var(--red);}
+.err{position:absolute;left:0;top:0;bottom:0;background:var(--blue);}
+.erm{position:absolute;top:0;bottom:0;width:6px;background:#fff;border-radius:3px;box-shadow:0 0 12px #fff;z-index:2;transform:translateX(-50%);}
+.end-stats{font-size:clamp(.85rem,2.5vw,1.15rem);color:#aaaacc;line-height:2;}
+.end-stats strong{color:#fff;}
+.restart-btn{padding:15px 48px;font-size:clamp(.95rem,2.5vw,1.35rem);font-weight:800;color:#fff;
+  background:#1a1a3a;border:2px solid rgba(255,255,255,.2);border-radius:15px;cursor:pointer;transition:transform .1s;}
+.restart-btn:active{transform:scale(.96);}
+body.urgent-bg{animation:bgP .5s infinite alternate;}
+@keyframes bgP{from{background:#000;}to{background:#120202;}}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.25);animation:rpl .3s ease-out forwards;pointer-events:none;}
+@keyframes rpl{from{transform:scale(0);opacity:1;}to{transform:scale(4);opacity:0;}}
+</style>
+</head>
+<body>
+<div id="flashOverlay"></div>
+
+<!-- ══ 시작 ══ -->
+<div class="screen" id="startScreen">
+  <div>
+    <div class="title-main"><span class="bl">파랑팀</span><span class="vs"> VS </span><span class="rd">빨강팀</span></div>
+    <div class="title-sub">전자칠판 줄다리기 퀴즈 · Whose ~ is that?</div>
+  </div>
+  <div class="rope-preview"><div class="rp-l"></div><div class="rp-r"></div><div class="rp-pin"></div></div>
+  <div class="type-legend">
+    <span class="tleg a">① 답 고르기 (25문)</span>
+    <span class="tleg b">② 오류 찾기 (25문)</span>
+    <span class="tleg c">③ 어순배열·질문 (25문)</span>
+    <span class="tleg d">④ 어순배열·대답 (25문)</span>
+  </div>
+  <div class="layout-diag">
+    <div class="lbox b">🔵 파랑팀<br><small>왼쪽 선지</small></div>
+    <div class="lbox c">📋 공통<br>문제</div>
+    <div class="lbox r">빨강팀 🔴<br><small>오른쪽 선지</small></div>
+  </div>
+  <div class="rules-card">
+    ⏱️ <b>60초</b> &nbsp;|&nbsp; 줄 범위 <b>-5 ~ +5</b><br>
+    ✅ 정답 → 내 방향 <b>+1 칸</b> &nbsp;|&nbsp; ❌ 오답 → 상대방향 <b>-1 칸</b> 후 재도전<br>
+    🏆 <b>±5 도달</b> 또는 시간 종료 후 유리한 팀 승리!<br>
+    <b>키보드:</b> 파랑 A·S·D &nbsp;|&nbsp; 빨강 J·K·L
+  </div>
+  <button class="start-btn" id="startBtn">🎮 게임 시작!</button>
+</div>
+
+<!-- ══ 게임 ══ -->
+<div class="screen hidden" id="gameScreen">
+  <div class="top-bar">
+    <div class="hud-team left">
+      <div class="hud-label b">🔵 파랑</div>
+      <div class="hud-score" id="blueScore">0</div>
+      <div class="hud-ok" id="blueOK">정답 0</div>
+    </div>
+    <div class="hud-center">
+      <div id="timerDisplay">60</div>
+      <div class="rope-track">
+        <div class="rope-fl" id="ropeFL"></div>
+        <div class="rope-fr" id="ropeFR"></div>
+        <div class="rope-marker" id="ropeMarker"></div>
+      </div>
+      <div class="rope-ticks">
+        <span class="rtick">-5</span><span class="rtick">-4</span><span class="rtick">-3</span>
+        <span class="rtick">-2</span><span class="rtick">-1</span><span class="rtick c0">0</span>
+        <span class="rtick">+1</span><span class="rtick">+2</span><span class="rtick">+3</span>
+        <span class="rtick">+4</span><span class="rtick">+5</span>
+      </div>
+    </div>
+    <div class="hud-team right">
+      <div class="hud-label r">빨강 🔴</div>
+      <div class="hud-score" id="redScore">0</div>
+      <div class="hud-ok" id="redOK">정답 0</div>
+    </div>
+  </div>
+
+  <div class="game-body">
+    <div class="team-panel left">
+      <div class="panel-header">🔵 파랑팀 선지 <span class="key-hint">A · S · D</span></div>
+      <div class="choices-area" id="blueChoices"></div>
+      <div class="panel-feedback" id="blueFB"></div>
+    </div>
+    <div class="center-panel">
+      <div class="q-badge" id="qBadge"></div>
+      <div class="q-text"  id="qText"></div>
+      <div class="word-chips" id="wordChips"></div>
+      <div class="sfx-center" id="sfxCenter"></div>
+    </div>
+    <div class="team-panel right">
+      <div class="panel-header"><span class="key-hint">J · K · L</span> 빨강팀 선지 🔴</div>
+      <div class="choices-area" id="redChoices"></div>
+      <div class="panel-feedback" id="redFB"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 종료 ══ -->
+<div class="screen hidden" id="endScreen">
+  <div class="end-emoji" id="endEmoji">🏆</div>
+  <div class="end-title" id="endTitle"></div>
+  <div class="end-rope"><div class="erl" id="endRL"></div><div class="err" id="endRR"></div><div class="erm" id="endRM"></div></div>
+  <div class="end-stats" id="endStats"></div>
+  <button class="restart-btn" onclick="restartGame()">🔄 다시하기</button>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════
+   유틸
+══════════════════════════════════════════════════════════ */
+function shuffle(a){
+  const arr=[...a];
+  for(let i=arr.length-1;i>0;i--){const j=0|Math.random()*(i+1);[arr[i],arr[j]]=[arr[j],arr[i]];}
+  return arr;
+}
+
+/* ══════════════════════════════════════════════════════════
+   선생님 제공 문제 데이터
+   각 항목: { typeName, question, wordChips, choices[], correctIdx }
+══════════════════════════════════════════════════════════ */
+
+// ① 파트 A: 질문 제시 → 알맞은 대답 고르기 (25문)
+const PART_A = [
+  {q:`"Whose textbook is that?"`, c:[`Yes, it is.`,`It's Tom's.`,`It's a textbook.`],       ans:1},
+  {q:`"Whose pen is that?"`,      c:[`It's Amy's.`,`No, it isn't.`,`I like pens.`],          ans:0},
+  {q:`"Whose pencil is that?"`,   c:[`It's long.`,`It's Hana's.`,`It is in the bag.`],       ans:1},
+  {q:`"Whose bag is that?"`,      c:[`Yes, please.`,`It is blue.`,`It's Jake's.`],            ans:2},
+  {q:`"Whose ruler is that?"`,    c:[`It's Mina's.`,`It's a ruler.`,`I have a ruler.`],      ans:0},
+  {q:`"Whose notebook is that?"`, c:[`Good morning.`,`It's Leo's.`,`Yes, it's mine.`],        ans:1},
+  {q:`"Whose eraser is that?"`,   c:[`It's Emma's.`,`Here you are.`,`It is small.`],         ans:0},
+  {q:`"Whose crayon is that?"`,   c:[`No, it's not.`,`It's Ryan's.`,`It's red.`],             ans:1},
+  {q:`"Whose book is that?"`,     c:[`It's Sam's.`,`Yes, I do.`,`It's under the desk.`],     ans:0},
+  {q:`"Whose marker is that?"`,   c:[`It's a marker.`,`It's Lily's.`,`Thank you.`],          ans:1},
+  {q:`"Whose watch is that?"`,    c:[`It's Max's.`,`What time is it?`,`Yes, it is.`],        ans:0},
+  {q:`"Whose phone is that?"`,    c:[`Hello.`,`No, it isn't.`,`It's Somi's.`],                ans:2},
+  {q:`"Whose cap is that?"`,      c:[`It's Eric's.`,`It's on your head.`,`It's a cap.`],     ans:0},
+  {q:`"Whose jacket is that?"`,   c:[`It's warm.`,`It's Yuna's.`,`Yes, it is.`],             ans:1},
+  {q:`"Whose desk is that?"`,     c:[`It's Noah's.`,`It's big.`,`I sit here.`],              ans:0},
+  {q:`"Whose chair is that?"`,    c:[`Sit down, please.`,`It's Chloe's.`,`No, it isn't.`],  ans:1},
+  {q:`"Whose umbrella is that?"`, c:[`It's raining.`,`It's a yellow umbrella.`,`It's Ian's.`], ans:2},
+  {q:`"Whose tablet is that?"`,   c:[`It's Jane's.`,`I play games.`,`Yes, it is.`],          ans:0},
+  {q:`"Whose mouse is that?"`,    c:[`It's Paul's.`,`It's small.`,`No, thanks.`],            ans:0},
+  {q:`"Whose cup is that?"`,      c:[`Yes, it is a cup.`,`It's Sarah's.`,`It's water.`],     ans:1},
+  {q:`"Whose ring is that?"`,     c:[`It's pretty.`,`It's Jin's.`,`Yes, it is.`],            ans:1},
+  {q:`"Whose coin is that?"`,     c:[`It's Bella's.`,`It's a coin.`,`I have two coins.`],    ans:0},
+  {q:`"Whose key is that?"`,      c:[`Open the door.`,`It's Alex's.`,`No, it isn't.`],       ans:1},
+  {q:`"Whose map is that?"`,      c:[`It's Ruby's.`,`Where are we?`,`Yes, it is.`],          ans:0},
+  {q:`"Whose toy is that?"`,      c:[`It's fun.`,`It's a toy.`,`It's Dan's.`],               ans:2},
+];
+
+// ② 파트 B: "Which is correct?" 소유격 오류 찾기 (25문)
+const PART_B = [
+  {c:[`It's Tom's.`,`Its Tom's.`,`It's Toms.`],          ans:0},
+  {c:[`It Amy's.`,`It's Amy's.`,`Its Amys.`],             ans:1},
+  {c:[`It's Hana.`,`It Hana's.`,`It's Hana's.`],         ans:2},
+  {c:[`It's Jake's.`,`Its Jake's.`,`It's Jakes.`],        ans:0},
+  {c:[`It Mina's.`,`It's Mina's.`,`Its Minas.`],          ans:1},
+  {c:[`It's Leo.`,`It Leo's.`,`It's Leo's.`],              ans:2},
+  {c:[`It's Emma's.`,`Its Emma's.`,`It's Emmas.`],         ans:0},
+  {c:[`It Ryan's.`,`It's Ryan's.`,`Its Ryans.`],           ans:1},
+  {c:[`It's Sam.`,`It Sam's.`,`It's Sam's.`],              ans:2},
+  {c:[`It's Lily's.`,`Its Lily's.`,`It's Lilys.`],         ans:0},
+  {c:[`It Max's.`,`It's Max's.`,`Its Maxs.`],              ans:1},
+  {c:[`It's Somi.`,`It Somi's.`,`It's Somi's.`],           ans:2},
+  {c:[`It's Eric's.`,`Its Eric's.`,`It's Erics.`],         ans:0},
+  {c:[`It Yuna's.`,`It's Yuna's.`,`Its Yunas.`],           ans:1},
+  {c:[`It's Noah.`,`It Noah's.`,`It's Noah's.`],            ans:2},
+  {c:[`It's Chloe's.`,`Its Chloe's.`,`It's Chloes.`],      ans:0},
+  {c:[`It Ian's.`,`It's Ian's.`,`Its Ians.`],               ans:1},
+  {c:[`It's Jane.`,`It Jane's.`,`It's Jane's.`],            ans:2},
+  {c:[`It's Paul's.`,`Its Paul's.`,`It's Pauls.`],          ans:0},
+  {c:[`It Sarah's.`,`It's Sarah's.`,`Its Sarahs.`],         ans:1},
+  {c:[`It's Jin.`,`It Jin's.`,`It's Jin's.`],               ans:2},
+  {c:[`It's Bella's.`,`Its Bella's.`,`It's Bellas.`],       ans:0},
+  {c:[`It Alex's.`,`It's Alex's.`,`Its Alexs.`],            ans:1},
+  {c:[`It's Ruby.`,`It Ruby's.`,`It's Ruby's.`],             ans:2},
+  {c:[`It's Dan's.`,`Its Dan's.`,`It's Dans.`],              ans:0},
+];
+
+// ③ 어순배열 파트 A: 질문 어순 찾기 (25문)
+const ARRANGE_A = [
+  {chips:[`that?`,`Whose`,`textbook`,`is`], c:[`Textbook is whose that?`,`Whose textbook is that?`,`Whose is textbook that?`],     ans:1},
+  {chips:[`pen`,`is`,`Whose`,`that?`],      c:[`Whose pen is that?`,`That is whose pen?`,`Is that whose pen?`],                    ans:0},
+  {chips:[`is`,`pencil`,`that?`,`Whose`],   c:[`Pencil whose is that?`,`Whose that is pencil?`,`Whose pencil is that?`],           ans:2},
+  {chips:[`Whose`,`that?`,`bag`,`is`],      c:[`Whose bag is that?`,`Bag is that whose?`,`That is bag whose?`],                    ans:0},
+  {chips:[`ruler`,`Whose`,`is`,`that?`],    c:[`Whose is that ruler?`,`Whose ruler is that?`,`Ruler whose is that?`],              ans:1},
+  {chips:[`that?`,`notebook`,`Whose`,`is`], c:[`Notebook is whose that?`,`Whose notebook is that?`,`Whose is notebook that?`],     ans:1},
+  {chips:[`eraser`,`is`,`Whose`,`that?`],   c:[`Whose eraser is that?`,`That is whose eraser?`,`Is that whose eraser?`],           ans:0},
+  {chips:[`is`,`crayon`,`that?`,`Whose`],   c:[`Crayon whose is that?`,`Whose that is crayon?`,`Whose crayon is that?`],           ans:2},
+  {chips:[`Whose`,`that?`,`book`,`is`],     c:[`Whose book is that?`,`Book is that whose?`,`That is book whose?`],                 ans:0},
+  {chips:[`marker`,`Whose`,`is`,`that?`],   c:[`Whose is that marker?`,`Whose marker is that?`,`Marker whose is that?`],           ans:1},
+  {chips:[`that?`,`watch`,`Whose`,`is`],    c:[`Watch is whose that?`,`Whose watch is that?`,`Whose is watch that?`],              ans:1},
+  {chips:[`phone`,`is`,`Whose`,`that?`],    c:[`Whose phone is that?`,`That is whose phone?`,`Is that whose phone?`],              ans:0},
+  {chips:[`is`,`cap`,`that?`,`Whose`],      c:[`Cap whose is that?`,`Whose that is cap?`,`Whose cap is that?`],                    ans:2},
+  {chips:[`Whose`,`that?`,`jacket`,`is`],   c:[`Whose jacket is that?`,`Jacket is that whose?`,`That is jacket whose?`],           ans:0},
+  {chips:[`desk`,`Whose`,`is`,`that?`],     c:[`Whose is that desk?`,`Whose desk is that?`,`Desk whose is that?`],                 ans:1},
+  {chips:[`that?`,`chair`,`Whose`,`is`],    c:[`Chair is whose that?`,`Whose chair is that?`,`Whose is chair that?`],              ans:1},
+  {chips:[`umbrella`,`is`,`Whose`,`that?`], c:[`Whose umbrella is that?`,`That is whose umbrella?`,`Is that whose umbrella?`],     ans:0},
+  {chips:[`is`,`tablet`,`that?`,`Whose`],   c:[`Tablet whose is that?`,`Whose that is tablet?`,`Whose tablet is that?`],           ans:2},
+  {chips:[`Whose`,`that?`,`mouse`,`is`],    c:[`Whose mouse is that?`,`Mouse is that whose?`,`That is mouse whose?`],              ans:0},
+  {chips:[`cup`,`Whose`,`is`,`that?`],      c:[`Whose is that cup?`,`Whose cup is that?`,`Cup whose is that?`],                    ans:1},
+  {chips:[`that?`,`ring`,`Whose`,`is`],     c:[`Ring is whose that?`,`Whose ring is that?`,`Whose is ring that?`],                 ans:1},
+  {chips:[`coin`,`is`,`Whose`,`that?`],     c:[`Whose coin is that?`,`That is whose coin?`,`Is that whose coin?`],                 ans:0},
+  {chips:[`is`,`key`,`that?`,`Whose`],      c:[`Key whose is that?`,`Whose that is key?`,`Whose key is that?`],                    ans:2},
+  {chips:[`Whose`,`that?`,`map`,`is`],      c:[`Whose map is that?`,`Map is that whose?`,`That is map whose?`],                    ans:0},
+  {chips:[`toy`,`Whose`,`is`,`that?`],      c:[`Whose is that toy?`,`Whose toy is that?`,`Toy whose is that?`],                    ans:1},
+];
+
+// ④ 어순배열 파트 B: 대답 어순 찾기 (25문)
+const ARRANGE_B = [
+  {chips:[`Tom's.`,`It`,`is`],   c:[`It Tom's is.`,`It is Tom's.`,`Tom's it is.`],          ans:1},
+  {chips:[`is`,`Amy's.`,`It`],   c:[`It is Amy's.`,`Is it Amy's.`,`Amy's is it.`],          ans:0},
+  {chips:[`It`,`Hana's.`,`is`],  c:[`Is It Hana's.`,`Hana's it is.`,`It is Hana's.`],      ans:2},
+  {chips:[`Jake's.`,`is`,`It`],  c:[`It is Jake's.`,`It Jake's is.`,`Jake's is it.`],       ans:0},
+  {chips:[`is`,`It`,`Mina's.`],  c:[`Is it Mina's.`,`It is Mina's.`,`Mina's it is.`],      ans:1},
+  {chips:[`Leo's.`,`It`,`is`],   c:[`It Leo's is.`,`It is Leo's.`,`Leo's it is.`],          ans:1},
+  {chips:[`is`,`Emma's.`,`It`],  c:[`It is Emma's.`,`Is it Emma's.`,`Emma's is it.`],       ans:0},
+  {chips:[`It`,`Ryan's.`,`is`],  c:[`Is It Ryan's.`,`Ryan's it is.`,`It is Ryan's.`],       ans:2},
+  {chips:[`Sam's.`,`is`,`It`],   c:[`It is Sam's.`,`It Sam's is.`,`Sam's is it.`],          ans:0},
+  {chips:[`is`,`It`,`Lily's.`],  c:[`Is it Lily's.`,`It is Lily's.`,`Lily's it is.`],       ans:1},
+  {chips:[`Max's.`,`It`,`is`],   c:[`It Max's is.`,`It is Max's.`,`Max's it is.`],          ans:1},
+  {chips:[`is`,`Somi's.`,`It`],  c:[`It is Somi's.`,`Is it Somi's.`,`Somi's is it.`],      ans:0},
+  {chips:[`It`,`Eric's.`,`is`],  c:[`Is It Eric's.`,`Eric's it is.`,`It is Eric's.`],       ans:2},
+  {chips:[`Yuna's.`,`is`,`It`],  c:[`It is Yuna's.`,`It Yuna's is.`,`Yuna's is it.`],      ans:0},
+  {chips:[`is`,`It`,`Noah's.`],  c:[`Is it Noah's.`,`It is Noah's.`,`Noah's it is.`],       ans:1},
+  {chips:[`Chloe's.`,`It`,`is`], c:[`It Chloe's is.`,`It is Chloe's.`,`Chloe's it is.`],   ans:1},
+  {chips:[`is`,`Ian's.`,`It`],   c:[`It is Ian's.`,`Is it Ian's.`,`Ian's is it.`],          ans:0},
+  {chips:[`It`,`Jane's.`,`is`],  c:[`Is It Jane's.`,`Jane's it is.`,`It is Jane's.`],       ans:2},
+  {chips:[`Paul's.`,`is`,`It`],  c:[`It is Paul's.`,`It Paul's is.`,`Paul's is it.`],       ans:0},
+  {chips:[`is`,`It`,`Sarah's.`], c:[`Is it Sarah's.`,`It is Sarah's.`,`Sarah's it is.`],    ans:1},
+  {chips:[`Jin's.`,`It`,`is`],   c:[`It Jin's is.`,`It is Jin's.`,`Jin's it is.`],          ans:1},
+  {chips:[`is`,`Bella's.`,`It`], c:[`It is Bella's.`,`Is it Bella's.`,`Bella's is it.`],    ans:0},
+  {chips:[`It`,`Alex's.`,`is`],  c:[`Is It Alex's.`,`Alex's it is.`,`It is Alex's.`],       ans:2},
+  {chips:[`Ruby's.`,`is`,`It`],  c:[`It is Ruby's.`,`It Ruby's is.`,`Ruby's is it.`],       ans:0},
+  {chips:[`is`,`It`,`Dan's.`],   c:[`Is it Dan's.`,`It is Dan's.`,`Dan's it is.`],          ans:1},
+];
+
+/* ══════════════════════════════════════════════════════════
+   문제 배열 빌드 (100문제, 섞어서 반복)
+══════════════════════════════════════════════════════════ */
+function buildQuestions(){
+  const all=[];
+
+  PART_A.forEach(d=>{
+    all.push({typeName:'① 답 고르기', question:d.q+'\n알맞은 대답을 고르세요!',
+      wordChips:null, choices:[...d.c], correctIdx:d.ans});
+  });
+
+  PART_B.forEach(d=>{
+    all.push({typeName:'② 오류 찾기', question:'"Which is correct?"\n올바른 문장을 고르세요!',
+      wordChips:null, choices:[...d.c], correctIdx:d.ans});
+  });
+
+  ARRANGE_A.forEach(d=>{
+    all.push({typeName:'③ 어순 배열 (질문)', question:'단어 카드를 올바른 순서로 배열하면?',
+      wordChips:shuffle([...d.chips]), choices:[...d.c], correctIdx:d.ans});
+  });
+
+  ARRANGE_B.forEach(d=>{
+    all.push({typeName:'④ 어순 배열 (대답)', question:'단어 카드를 올바른 순서로 배열하면?',
+      wordChips:shuffle([...d.chips]), choices:[...d.c], correctIdx:d.ans});
+  });
+
+  return shuffle(all);
+}
+
+/* ══════════════════════════════════════════════════════════
+   게임 상태
+══════════════════════════════════════════════════════════ */
+let allQ=[],pool=[],qIdx=0,curQ=null;
+let ropePos=0,timeLeft=60,timerInt=null,gameActive=false;
+let blueOK=0,redOK=0;
+let blueCI=-1,redCI=-1;
+let blueLocked=false,redLocked=false;
+
+/* ══════════════════════════════════════════════════════════
+   시작
+══════════════════════════════════════════════════════════ */
+document.getElementById('startBtn').addEventListener('click',startGame);
+
+function startGame(){
+  allQ=buildQuestions(); pool=[...allQ]; qIdx=0;
+  ropePos=0; timeLeft=60; blueOK=0; redOK=0;
+  blueLocked=false; redLocked=false; gameActive=true;
+  ['blueScore','redScore'].forEach(id=>document.getElementById(id).textContent=0);
+  document.getElementById('blueOK').textContent='정답 0';
+  document.getElementById('redOK').textContent='정답 0';
+  const td=document.getElementById('timerDisplay');
+  td.textContent=60; td.classList.remove('urgent');
+  document.body.classList.remove('urgent-bg');
+  showScreen('gameScreen');
+  updateRope(false);
+  loadQ();
+  timerInt=setInterval(tick,1000);
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+/* ══════════════════════════════════════════════════════════
+   타이머
+══════════════════════════════════════════════════════════ */
+function tick(){
+  if(!gameActive) return;
+  timeLeft--;
+  const td=document.getElementById('timerDisplay');
+  td.textContent=timeLeft;
+  if(timeLeft<=10){td.classList.add('urgent');document.body.classList.add('urgent-bg');}
+  if(timeLeft<=0) endGame();
+}
+
+/* ══════════════════════════════════════════════════════════
+   문제 로드 (파랑/빨강 독립 셔플)
+══════════════════════════════════════════════════════════ */
+function loadQ(){
+  if(!gameActive) return;
+  if(qIdx>=pool.length){pool=shuffle([...allQ]);qIdx=0;}
+  curQ=pool[qIdx++];
+
+  document.getElementById('qBadge').textContent=curQ.typeName;
+  document.getElementById('qText').innerHTML=curQ.question.replace(/\n/g,'<br>');
+  document.getElementById('sfxCenter').textContent='';
+  document.getElementById('sfxCenter').style.opacity=1;
+
+  // 단어 카드 (어순배열 유형)
+  const wc=document.getElementById('wordChips');
+  wc.innerHTML=curQ.wordChips
+    ? curQ.wordChips.map(w=>`<span class="wchip">${esc(w)}</span>`).join('')
+    : '';
+
+  // 파랑팀: 선지 독립 셔플 (정답 추적)
+  const bMap=buildShuffledChoices(curQ.choices, curQ.correctIdx);
+  blueCI=bMap.ci;
+  renderChoices('blueChoices', bMap.choices, 'blue');
+  setFB('blue','',''); blueLocked=false;
+
+  // 빨강팀: 선지 독립 셔플
+  const rMap=buildShuffledChoices(curQ.choices, curQ.correctIdx);
+  redCI=rMap.ci;
+  renderChoices('redChoices', rMap.choices, 'red');
+  setFB('red','',''); redLocked=false;
+}
+
+// 선지 셔플 후 정답 인덱스 추적
+function buildShuffledChoices(choices, correctIdx){
+  const correctText=choices[correctIdx];
+  const shuffled=shuffle([...choices]);
+  return {choices:shuffled, ci:shuffled.indexOf(correctText)};
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function renderChoices(cid,choices,team){
+  const area=document.getElementById(cid);
+  area.innerHTML='';
+  choices.forEach((text,i)=>{
+    const btn=document.createElement('button');
+    btn.className='choice-btn';
+    btn.textContent=text;
+    btn.addEventListener('pointerdown',addRipple);
+    btn.addEventListener('click',()=>handleAnswer(team,i));
+    area.appendChild(btn);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════
+   답변 처리
+══════════════════════════════════════════════════════════ */
+function handleAnswer(team,idx){
+  if(!gameActive) return;
+  const isBlue=(team==='blue');
+  if(isBlue&&blueLocked) return;
+  if(!isBlue&&redLocked) return;
+  if(isBlue) blueLocked=true; else redLocked=true;
+  lockBtns(team,true);
+
+  const ci=isBlue?blueCI:redCI;
+  const ok=(idx===ci);
+  const btn=document.getElementById(isBlue?'blueChoices':'redChoices')
+              .querySelectorAll('.choice-btn')[idx];
+
+  if(ok){
+    btn.classList.add('flash-correct');
+    setFB(team,'✅ 정답!','ok');
+    showSFX(isBlue?'🔵 딩!':'🔴 딩!');
+    showFlash('fok');
+    if(isBlue){
+      ropePos=Math.max(-5,ropePos-1); blueOK++;
+      document.getElementById('blueScore').textContent=blueOK;
+      document.getElementById('blueOK').textContent=`정답 ${blueOK}`;
+    } else {
+      ropePos=Math.min(5,ropePos+1); redOK++;
+      document.getElementById('redScore').textContent=redOK;
+      document.getElementById('redOK').textContent=`정답 ${redOK}`;
+    }
+    updateRope(true);
+    if(Math.abs(ropePos)>=5){setTimeout(endGame,180);return;}
+    setTimeout(()=>{if(gameActive)loadQ();},180);
+  } else {
+    btn.classList.add('flash-wrong');
+    setFB(team,'❌ 오답! 다시!','bad');
+    showSFX(isBlue?'🔵 삑!':'🔴 삑!');
+    if(isBlue) ropePos=Math.min(5,ropePos+1);
+    else       ropePos=Math.max(-5,ropePos-1);
+    updateRope(true);
+    if(Math.abs(ropePos)>=5){setTimeout(endGame,180);return;}
+    setTimeout(()=>{
+      if(!gameActive) return;
+      btn.classList.remove('flash-wrong');
+      if(isBlue) blueLocked=false; else redLocked=false;
+      lockBtns(team,false);
+      setFB(team,'다시 고르세요!','bad');
+    },300);
+  }
+}
+
+function lockBtns(team,lock){
+  document.getElementById(team==='blue'?'blueChoices':'redChoices')
+    .querySelectorAll('.choice-btn').forEach(b=>b.disabled=lock);
+}
+
+/* ══════════════════════════════════════════════════════════
+   줄 / 효과
+══════════════════════════════════════════════════════════ */
+function updateRope(anim){
+  const pct=((ropePos+5)/10)*100;  // 0%(파랑완승) ~ 100%(빨강완승)
+  const t=anim?'left .2s cubic-bezier(.34,1.56,.64,1)':'none';
+  const tw=anim?'width .2s cubic-bezier(.34,1.56,.64,1)':'none';
+  const m=document.getElementById('ropeMarker'),fl=document.getElementById('ropeFL'),fr=document.getElementById('ropeFR');
+  m.style.transition=t; fl.style.transition=tw; fr.style.transition=tw;
+  // 마커는 pct 위치
+  m.style.left=pct+'%';
+  // 파랑(fr)은 왼쪽에서 마커까지 → width=pct%
+  fr.style.width=pct+'%';
+  // 빨강(fl)은 마커부터 오른쪽 끝 → width=(100-pct)%
+  fl.style.width=(100-pct)+'%';
+}
+
+function setFB(team,text,cls){
+  const el=document.getElementById(team==='blue'?'blueFB':'redFB');
+  el.textContent=text; el.className='panel-feedback'+(cls?' '+cls:'');
+}
+function showFlash(cls){
+  const o=document.getElementById('flashOverlay');
+  o.className=cls; setTimeout(()=>o.className='',170);
+}
+function showSFX(text){
+  const el=document.getElementById('sfxCenter');
+  el.textContent=text; el.style.opacity=1;
+  setTimeout(()=>el.style.opacity=0,500);
+}
+function addRipple(e){
+  const btn=e.currentTarget,rect=btn.getBoundingClientRect();
+  const rpl=document.createElement('div'),sz=Math.max(rect.width,rect.height)*.7;
+  rpl.className='ripple';
+  rpl.style.cssText=`width:${sz}px;height:${sz}px;left:${e.clientX-rect.left-sz/2}px;top:${e.clientY-rect.top-sz/2}px`;
+  btn.appendChild(rpl); setTimeout(()=>rpl.remove(),350);
+}
+
+/* ══════════════════════════════════════════════════════════
+   종료
+══════════════════════════════════════════════════════════ */
+function endGame(){
+  gameActive=false; clearInterval(timerInt);
+  document.body.classList.remove('urgent-bg');
+  const pct=((ropePos+5)/10)*100;
+  // err=파랑(왼쪽), erl=빨강(오른쪽)
+  document.getElementById('endRR').style.width=pct+'%';
+  document.getElementById('endRL').style.width=(100-pct)+'%';
+  document.getElementById('endRM').style.left=pct+'%';
+  const emoji=document.getElementById('endEmoji'), title=document.getElementById('endTitle');
+  if(ropePos<0){emoji.textContent='🏆🔵';title.textContent='파랑팀 승리!';title.className='end-title b';}
+  else if(ropePos>0){emoji.textContent='🔴🏆';title.textContent='빨강팀 승리!';title.className='end-title r';}
+  else{emoji.textContent='🤝';title.textContent='무승부!';title.className='end-title d';}
+  document.getElementById('endStats').innerHTML=
+    `🔵 파랑팀 정답: <strong>${blueOK}</strong>개 &nbsp;|&nbsp; 🔴 빨강팀 정답: <strong>${redOK}</strong>개<br>`+
+    `줄 위치: <strong>${ropePos>0?'+':''}${ropePos}</strong> &nbsp;|&nbsp; 남은 시간: <strong>${timeLeft}초</strong>`;
+  showScreen('endScreen');
+}
+
+function restartGame(){showScreen('startScreen');}
+
+/* ══════════════════════════════════════════════════════════
+   키보드 (파랑 A·S·D / 빨강 J·K·L)
+══════════════════════════════════════════════════════════ */
+const BK={a:0,s:1,d:2}, RK={j:0,k:1,l:2};
+document.addEventListener('keydown',e=>{
+  if(!gameActive) return;
+  const k=e.key.toLowerCase();
+  if(k in BK) handleAnswer('blue',BK[k]);
+  if(k in RK) handleAnswer('red',RK[k]);
+});
+document.addEventListener('keydown',e=>{
+  const ss=document.getElementById('startScreen');
+  if(!ss.classList.contains('hidden')&&(e.key==='Enter'||e.key===' ')) startGame();
+});
+</script>
+</body>
+</html>
